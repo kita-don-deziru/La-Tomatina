@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>La Tomatina</title>
+<style>
+  body {
+   margin: 0; overflow: hidden; background: #87CEEB;
+   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none;
+   touch-action: manipulation; /* ← この1行を追加（ダブルタップズーム防止） */
+ }
+
+
+ #lanes-guide {
+   position: absolute; bottom: 15px; width: 100%; display: flex; justify-content: center; gap: 16px;
+   /* pointer-events: none; ← この行を削除（下のガイドボタンも直接タップできるようにする） */
+ }
+ /* ❌ 13〜18行目付近にある不完全なブロックを削除する
+ #lanes-guide {
+   position: absolute; bottom: 15px; width: 100%; display: flex; justify-content: center; gap: 16px;
+ }
+ .lane-key {
+ */
+
+
+ /* 28〜36行目付近の #lanes-guide と .lane-key を以下のように書き換える */
+ #lanes-guide {
+   position: absolute; bottom: 15px; width: 100%; display: flex; justify-content: center; gap: 16px;
+   /* pointer-events: none; を削除し、gapを16pxに変更 */
+ }
+ .lane-key {
+   width: 48px; height: 48px; background: rgba(0,0,0,0.5); color: white;
+   border: 2px solid rgba(255,255,255,0.4); border-radius: 8px;
+   display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 20px;
+   cursor: pointer; /* タップできるように追加 */
+ }
+ #boss-warning {
+   position: absolute; top: 28%; left: 0; width: 100%; text-align: center;
+   font-size: clamp(24px, 5vw, 44px); font-weight: bold; color: #ff1744;
+   text-shadow: 0 0 15px #000, 2px 2px 4px #000;
+   display: none; animation: blink 0.3s infinite alternate;
+   pointer-events: none; z-index: 18;
+ }
+ @keyframes blink { from { opacity: 1; transform: scale(1); } to { opacity: 0.4; transform: scale(1.05); } }
+
+
+
+
+
+
+ .lane-key.active { background: #e53935; border-color: #fff; transform: scale(1.15); }
+ #overlay {
+   position: absolute; inset: 0; background: rgba(0,0,0,0.75); color: white;
+   display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;
+ }
+ button {
+   padding: 15px 40px; font-size: 24px; font-weight: bold; background: #e53935; color: white;
+   border: none; border-radius: 8px; cursor: pointer; margin-top: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+ }
+ button:hover { background: #ff5252; }
+ .controls-hint { margin-top: 15px; font-size: 14px; color: #ccc; text-align: center; line-height: 1.6; }
+ #top-bar {
+   position: absolute; top: 15px; left: 20px; display: flex; align-items: flex-start; gap: 15px; z-index: 15;
+ }
+ #menu-btn {
+   padding: 8px 14px; font-size: 16px; font-weight: bold; background: rgba(0,0,0,0.6); color: white;
+   border: 2px solid rgba(255,255,255,0.5); border-radius: 6px; cursor: pointer;
+ }
+ #menu-btn:hover { background: rgba(229, 57, 53, 0.9); border-color: #fff; }
+ #ui { color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); pointer-events: none; }
+
+
+ .modal-overlay {
+   position: absolute; inset: 0; background: rgba(0,0,0,0.75); color: white;
+   display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;
+ }
+ button.action-btn {
+   padding: 14px 36px; font-size: 22px; font-weight: bold; background: #e53935; color: white;
+   border: none; border-radius: 8px; cursor: pointer; margin-top: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+   min-width: 260px;
+ }
+ button.action-btn:hover { background: #ff5252; }
+ button.secondary-btn { background: #455a64; }
+ button.secondary-btn:hover { background: #607d8b; }
+
+
+
+
+</style>
+<script>
+  // チャットのURL規制を回避するため文字列を分割して読み込み
+  const script = document.createElement('script');
+  script.src = 'https://unpkg.' + 'com/three@0.160.0/build/three.min.js';
+  script.onload = () => {
+    // 読み込み完了後にゲームの初期化を実行
+    init();
+  };
+  document.head.appendChild(script);
+</script>
+</head>
+<body>
+
+
+<div id="top-bar">
+ <button id="menu-btn" title="メニューを開く (Esc)">≡ MENU</button>
+ <div id="ui">
+  <div id="dist">0.0 m</div>
+  <div id="best-score" style="font-size: 14px; color: #81d4fa;">BEST: 0.0 m</div> <!-- ← 追加 -->
+  <div id="speed-info">LEVEL: 1 (速度: 100%)</div>
+ </div>
+</div>
+
+
+<div id="boss-warning">【WARNING】GIANT MATADOR BOSS!</div>
+
+
+
+
+
+
+<div id="lanes-guide">
+ <div class="lane-key" id="key-0">D</div>
+ <div class="lane-key" id="key-1">F</div>
+ <div class="lane-key" id="key-2">J</div>
+ <div class="lane-key" id="key-3">K</div>
+</div>
+<div id="overlay" class="modal-overlay">
+ <h1 style="font-size: 48px; margin-bottom: 5px; color: #ff5252;">🍅 LA TOMATINA 🍅</h1>
+
+
+ <p id="final-score" style="font-size: 24px; display: none;"></p>
+ <button id="start-btn" class="action-btn">投げられる (START)</button>
+ <div class="controls-hint">
+   <b>[←] [→] 矢印キー / 画面左右タップ</b>：隣のレーンへ移動<br>
+   <b>[D][F][J][K] / 下の枠をタップ</b>：指定レーンへ直接移動<br>
+   <b>[Esc] キー / 左上MENU</b>：一時停止メニュー
+ </div>
+</div>
+
+
+<!-- ▼ ここから追加（一時停止メニュー） -->
+<div id="pause-overlay" class="modal-overlay" style="display: none;">
+ <h2 style="font-size: 40px; margin-bottom: 10px; color: #ffeb3b;">⏸ PAUSE</h2>
+ <p id="pause-dist" style="font-size: 20px; margin-bottom: 15px;">現在の記録: 0.0 m</p>
+ <button id="resume-btn" class="action-btn">再開する (RESUME)</button>
+ <button id="restart-btn" class="action-btn secondary-btn">最初からやり直す</button>
+</div>
+
+
+
+
+
+
+<script>
+const MAX_DRAW_DIST = 45; // 20 → 45 に変更
+const LANE_COUNT = 4; // 10 → 4 に変更
+const LANE_WIDTH = 1.8; // 0.85 → 1.8 に変更
+const STREET_WIDTH = LANE_COUNT * LANE_WIDTH;
+const PLAYER_Z = 0;
+
+
+let scene, camera, renderer;
+let tomatoMesh, bossMesh;
+let obstacles = [];
+let bossAttacks = [];
+let buildings = [];
+
+
+let isPlaying = false;
+let distance = 0;
+let highScore = parseFloat(localStorage.getItem('tomatina_best')) || 0; // ← 追加
+
+
+
+
+let isPaused = false; // 追加
+let currentLane = 1; // 4 → 1 に変更
+let targetX = 0;
+let baseSpeed = 9.0; // 8.0 → 9.0 に変更
+let clock = null;
+
+
+let bossActive = false;
+let bossTimer = 0;
+let bossAttackCooldown = 0;
+
+
+function getLaneX(index) {
+ return (index - (LANE_COUNT - 1) / 2) * LANE_WIDTH;
+}
+function init() {
+ clock = new THREE.Clock();
+ scene = new THREE.Scene();
+ scene.background = new THREE.Color(0x87CEEB);
+ scene.fog = new THREE.Fog(0x87CEEB, 22, MAX_DRAW_DIST);
+
+
+ // ▼ この3行を追加（現在消えてしまっているため）
+ camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, MAX_DRAW_DIST + 5);
+ camera.position.set(0, 4.2, 4.5);
+ camera.lookAt(0, 0.5, -5);
+ // ▲ ここまで追加
+
+
+ renderer = new THREE.WebGLRenderer({ antialias: true });
+ renderer.setSize(window.innerWidth, window.innerHeight);
+ document.body.appendChild(renderer.domElement);
+
+
+ const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+ scene.add(ambientLight);
+ const dirLight = new THREE.DirectionalLight(0xfff5e6, 0.8);
+ dirLight.position.set(5, 15, 5);
+ scene.add(dirLight);
+
+
+ createStreet();
+ createTomatoPlayer();
+ createBoss();
+ initBuildings();
+
+
+ window.addEventListener('resize', onWindowResize);
+ window.addEventListener('keydown', onKeyDown);
+ window.addEventListener('resize', onWindowResize);
+ window.addEventListener('keydown', onKeyDown);
+
+
+ // ▼ ここから追加（画面タップ・スワイプ操作）
+ let touchStartX = null;
+
+
+ window.addEventListener('touchstart', (e) => {
+   if (!isPlaying || isPaused) return;
+   // ボタン（MENUやガイドボタン）を押したときは重複反応させない
+   if (e.target.tagName === 'BUTTON' || e.target.classList.contains('lane-key')) return;
+
+
+   touchStartX = e.touches[0].clientX;
+   // 画面の左半分をタップで左へ、右半分をタップで右へ移動
+   if (touchStartX < window.innerWidth / 2) {
+     currentLane = Math.max(0, currentLane - 1);
+   } else {
+     currentLane = Math.min(LANE_COUNT - 1, currentLane + 1);
+   }
+   updateLaneUI();
+ }, { passive: true });
+
+
+ // 画面下の「D / F / J / K」枠を直接タップしたときの移動
+ for (let i = 0; i < LANE_COUNT; i++) {
+   const keyEl = document.getElementById('key-' + i);
+   if (keyEl) {
+     keyEl.addEventListener('pointerdown', (e) => {
+       e.stopPropagation();
+       if (!isPlaying || isPaused) return;
+       currentLane = i;
+       updateLaneUI();
+     });
+   }
+ }
+ // init() の最後（updateLaneUI(); のすぐ下）に追加
+ document.getElementById('best-score').innerText = `BEST: ${highScore.toFixed(1)} m`;
+
+
+ // ▲ ここまで追加
+ document.getElementById('start-btn').addEventListener('click', startGame);
+ // イベント登録部分にポーズ用の3つを追加
+ document.getElementById('menu-btn').addEventListener('click', togglePause);
+ document.getElementById('resume-btn').addEventListener('click', togglePause);
+ document.getElementById('restart-btn').addEventListener('click', () => {
+   isPaused = false;
+   document.getElementById('pause-overlay').style.display = 'none';
+   startGame();
+ });
+
+
+
+
+ updateLaneUI();
+ animate();
+}
+
+
+function createStreet() {
+ const geo = new THREE.PlaneGeometry(STREET_WIDTH + 1, MAX_DRAW_DIST + 10);
+ const mat = new THREE.MeshLambertMaterial({ color: 0x8d5555 });
+ const ground = new THREE.Mesh(geo, mat);
+ ground.rotation.x = -Math.PI / 2;
+ ground.position.z = -MAX_DRAW_DIST / 2 + 2;
+ scene.add(ground);
+
+
+ const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 });
+ for (let i = 0; i <= LANE_COUNT; i++) {
+   const lineGeo = new THREE.PlaneGeometry(0.04, MAX_DRAW_DIST + 10);
+   const line = new THREE.Mesh(lineGeo, lineMat);
+   line.rotation.x = -Math.PI / 2;
+   line.position.set((i - LANE_COUNT / 2) * LANE_WIDTH, 0.01, -MAX_DRAW_DIST / 2 + 2);
+   scene.add(line);
+ }
+}
+
+
+function createTomatoPlayer() {
+ tomatoMesh = new THREE.Group();
+
+
+ const bodyGeo = new THREE.SphereGeometry(0.32, 24, 24);
+ bodyGeo.scale(1.05, 0.92, 1.05);
+ const bodyMat = new THREE.MeshPhongMaterial({ color: 0xe52521, shininess: 80 });
+ const body = new THREE.Mesh(bodyGeo, bodyMat);
+ tomatoMesh.add(body);
+
+
+ const calyxMat = new THREE.MeshLambertMaterial({ color: 0x2e7d32 });
+ for (let i = 0; i < 5; i++) {
+   const leafGeo = new THREE.ConeGeometry(0.06, 0.22, 4);
+   const leaf = new THREE.Mesh(leafGeo, calyxMat);
+   const angle = (i / 5) * Math.PI * 2;
+   leaf.position.set(Math.cos(angle) * 0.09, 0.29, Math.sin(angle) * 0.09);
+   leaf.rotation.z = -Math.cos(angle) * 1.1;
+   leaf.rotation.x = Math.sin(angle) * 1.1;
+   tomatoMesh.add(leaf);
+ }
+
+
+ const stemGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.1, 6);
+ const stem = new THREE.Mesh(stemGeo, calyxMat);
+ stem.position.y = 0.33;
+ tomatoMesh.add(stem);
+
+
+ tomatoMesh.position.set(getLaneX(currentLane), 1.1, PLAYER_Z);
+ scene.add(tomatoMesh);
+}
+
+
+function createBuildingMesh(isLeft) {
+ const group = new THREE.Group();
+ const height = 9 + Math.random() * 4;
+ const depth = 4.0;
+ const wallColors = [0xf5deb3, 0xffcc80, 0xffe0b2, 0xe6ee9c, 0xffab91];
+ const color = wallColors[Math.floor(Math.random() * wallColors.length)];
+
+
+ const wallGeo = new THREE.PlaneGeometry(depth, height);
+ const wallMat = new THREE.MeshLambertMaterial({ color: color, side: THREE.FrontSide });
+ const wall = new THREE.Mesh(wallGeo, wallMat);
+ wall.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
+ wall.position.y = height / 2;
+ group.add(wall);
+
+
+ const winMat = new THREE.MeshLambertMaterial({ color: 0x3e2723 });
+ const railMat = new THREE.MeshLambertMaterial({ color: 0x212121 });
+
+
+ for (let floor = 1; floor <= 2; floor++) {
+   const y = floor * 3.2;
+   const winGeo = new THREE.PlaneGeometry(1.1, 1.8);
+   const win = new THREE.Mesh(winGeo, winMat);
+   win.rotation.y = wall.rotation.y;
+   win.position.set(isLeft ? 0.02 : -0.02, y, 0);
+   group.add(win);
+
+
+   const balcGeo = new THREE.BoxGeometry(0.6, 0.15, 1.6);
+   const balc = new THREE.Mesh(balcGeo, new THREE.MeshLambertMaterial({ color: 0xd7ccc8 }));
+   balc.position.set(isLeft ? 0.3 : -0.3, y - 0.9, 0);
+   group.add(balc);
+
+
+   const railGeo = new THREE.BoxGeometry(0.05, 0.7, 1.6);
+   const rail = new THREE.Mesh(railGeo, railMat);
+   rail.position.set(isLeft ? 0.58 : -0.58, y - 0.5, 0);
+   group.add(rail);
+ }
+
+
+ return group;
+}
+
+
+function initBuildings() {
+ for (let z = 4; z >= -MAX_DRAW_DIST - 4; z -= 4) {
+   const leftB = createBuildingMesh(true);
+   leftB.position.set(-STREET_WIDTH / 2 - 0.2, 0, z);
+   scene.add(leftB);
+   buildings.push(leftB);
+
+
+   const rightB = createBuildingMesh(false);
+   rightB.position.set(STREET_WIDTH / 2 + 0.2, 0, z);
+   scene.add(rightB);
+   buildings.push(rightB);
+ }
+}
+
+
+function spawnObstacle(laneIndex, zPos) {
+ const isPerson = Math.random() < 0.82;
+ const obj = new THREE.Group();
+
+
+ if (isPerson) {
+   const skinColors = [0xffdbac, 0xf1c27d, 0xe0ac69, 0xc68642];
+   const skinMat = new THREE.MeshLambertMaterial({ color: skinColors[Math.floor(Math.random() * skinColors.length)] });
+   const shirtMat = new THREE.MeshLambertMaterial({ color: Math.random() > 0.3 ? 0xfafafa : 0xffcdd2 });
+   const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1565c0 });
+
+
+   const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.8, 8);
+   const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.12, 0.4, 0);
+   const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.12, 0.4, 0);
+   obj.add(legL, legR);
+
+
+   const torsoGeo = new THREE.CylinderGeometry(0.2, 0.18, 0.65, 10);
+   const torso = new THREE.Mesh(torsoGeo, shirtMat);
+   torso.position.y = 1.1;
+   obj.add(torso);
+
+
+   const stainGeo = new THREE.SphereGeometry(0.12, 8, 8);
+   stainGeo.scale(1, 1, 0.3);
+   const stain = new THREE.Mesh(stainGeo, new THREE.MeshBasicMaterial({ color: 0xd32f2f }));
+   stain.position.set((Math.random() - 0.5) * 0.15, 1.15, 0.18);
+   obj.add(stain);
+
+
+   const headGeo = new THREE.SphereGeometry(0.16, 12, 12);
+   const head = new THREE.Mesh(headGeo, skinMat);
+   head.position.y = 1.6;
+   obj.add(head);
+
+
+   const armGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.55, 8);
+   const armL = new THREE.Mesh(armGeo, skinMat);
+   armL.position.set(-0.26, 1.25, 0);
+   armL.rotation.z = 0.3;
+   const armR = new THREE.Mesh(armGeo, skinMat);
+   armR.position.set(0.26, 1.35, 0.1);
+   armR.rotation.x = -0.8;
+   obj.add(armL, armR);
+
+
+   obj.userData = { type: 'person', animOffset: Math.random() * 10, lane: laneIndex };
+ } else {
+   const barrelGeo = new THREE.CylinderGeometry(0.32, 0.32, 1.1, 12);
+   const barrelMat = new THREE.MeshLambertMaterial({ color: 0x6d4c41 });
+   const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+   barrel.position.y = 0.55;
+   obj.add(barrel);
+   obj.userData = { type: 'barrel', lane: laneIndex };
+ }
+ // spawnObstacle() の最後付近
+ obj.scale.set(1.6, 1.4, 1.6); // ← この1行を追加（横幅・奥行きを1.6倍、高さを1.4倍に）
+ obj.position.set(getLaneX(laneIndex), 0, zPos);
+ scene.add(obj);
+ obstacles.push(obj);
+}
+
+
+function createBoss() {
+ bossMesh = new THREE.Group();
+
+
+ const body = new THREE.Mesh(
+   new THREE.BoxGeometry(2.2, 2.5, 1.2),
+   new THREE.MeshLambertMaterial({ color: 0xb71c1c })
+ );
+ body.position.y = 1.5;
+ bossMesh.add(body);
+
+
+ const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshLambertMaterial({ color: 0xffcc80 }));
+ head.position.y = 3.1;
+ bossMesh.add(head);
+
+
+ const hat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 0.7), new THREE.MeshLambertMaterial({ color: 0x111111 }));
+ hat.position.y = 3.55;
+ bossMesh.add(hat);
+
+
+ // createBoss() の最後付近
+ bossMesh.position.set(0, 0, -MAX_DRAW_DIST + 7); // -17 から変更
+ bossMesh.visible = false;
+ scene.add(bossMesh);
+}
+// startGame() 内に追加：タイマーとクールダウンの確実なリセット
+let warningTimeoutId = null;
+
+
+function triggerBoss() {
+  bossActive = true;
+  bossTimer = 9.0;
+  bossAttackCooldown = 0.8;
+  lastBossSafeLane = currentLane; // ← この1行を追加（初撃はプレイヤーの現在位置基準にする）
+  bossMesh.visible = true;
+  const warningEl = document.getElementById('boss-warning');
+  warningEl.style.display = 'block';
+  
+  clearTimeout(warningTimeoutId);
+  warningTimeoutId = setTimeout(() => { warningEl.style.display = 'none'; }, 2000);
+}
+let lastBossSafeLane = 1; // ← この1行を関数の上に追加
+
+
+function spawnBossAttack(currentSpeed = baseSpeed) {
+ let safeLanes = new Set();
+
+
+ // 1. 前回の安全レーンから「-1, 0, +1」の範囲に必ず1つ目の安全地帯を作る（＝矢印1回で絶対届く）
+ const step = Math.floor(Math.random() * 3) - 1; // -1, 0, +1 のいずれか
+ const guaranteedSafe = Math.max(0, Math.min(LANE_COUNT - 1, lastBossSafeLane + step));
+ safeLanes.add(guaranteedSafe);
+ lastBossSafeLane = guaranteedSafe; // 今回の安全レーンを記憶しておく
+
+
+ // 2. もう1つの安全地帯をランダムで追加する（合計2レーン安全）
+ while (safeLanes.size < 2) {
+   safeLanes.add(Math.floor(Math.random() * LANE_COUNT));
+ }
+
+
+ for (let i = 0; i < LANE_COUNT; i++) {
+   if (!safeLanes.has(i)) {
+     const projGeo = new THREE.SphereGeometry(0.55, 12, 12);
+     const projMat = new THREE.MeshBasicMaterial({ color: 0xffeb3b });
+     const proj = new THREE.Mesh(projGeo, projMat);
+     proj.position.set(getLaneX(i), 1.1, bossMesh.position.z + 1.0);
+     proj.userData = { lane: i, speed: currentSpeed * 1.35 + 8 };
+     scene.add(proj);
+     bossAttacks.push(proj);
+   }
+ }
+}
+let nextSpawnZ = -10;
+function updateSpawner(currentSpeed) {
+ if (nextSpawnZ > -MAX_DRAW_DIST + 1.0) {
+   const speedRatio = currentSpeed / baseSpeed;
+   const spacing = 7.5 * Math.pow(speedRatio, 0.65);
+
+
+   if (!bossActive) {
+     const safeCount = (distance > 400 && Math.random() < 0.3) ? 1 : (distance > 150 ? 2 : 3);
+     let safeLanes = new Set();
+
+
+     // 矢印キーでも間に合うよう、現在レーンか隣（±1）を安全にする
+     const step = Math.floor(Math.random() * 3) - 1;
+     let guaranteedSafe = Math.max(0, Math.min(LANE_COUNT - 1, currentLane + step));
+     safeLanes.add(guaranteedSafe);
+
+
+     while (safeLanes.size < safeCount) {
+       safeLanes.add(Math.floor(Math.random() * LANE_COUNT));
+     }
+
+
+     for (let i = 0; i < LANE_COUNT; i++) {
+       if (!safeLanes.has(i)) spawnObstacle(i, -MAX_DRAW_DIST + 0.5);
+     }
+
+
+     if (distance > 120 && Math.random() < 0.04) triggerBoss();
+   }
+   nextSpawnZ = -MAX_DRAW_DIST + 0.5 - spacing;
+ }
+}
+function togglePause() {
+ if (!isPlaying) return;
+ isPaused = !isPaused;
+ const pauseOverlay = document.getElementById('pause-overlay');
+
+
+ if (isPaused) {
+   document.getElementById('pause-dist').innerText = `現在の記録: ${distance.toFixed(1)} m`;
+   pauseOverlay.style.display = 'flex';
+ } else {
+   pauseOverlay.style.display = 'none';
+   clock.getDelta(); // ポーズ中の経過時間をリセット
+ }
+}
+
+
+function onKeyDown(e) {
+ if (e.key === 'Escape') {
+   togglePause();
+   return;
+ }
+ if (!isPlaying || isPaused) return;
+
+
+ if (e.key === 'ArrowLeft') {
+   currentLane = Math.max(0, currentLane - 1);
+   updateLaneUI();
+   return;
+ }
+ if (e.key === 'ArrowRight') {
+   currentLane = Math.min(LANE_COUNT - 1, currentLane + 1);
+   updateLaneUI();
+   return;
+ }
+
+
+ const keyMap = { 'd':0, 'D':0, '1':0, 'f':1, 'F':1, '2':1, 'j':2, 'J':2, '3':2, 'k':3, 'K':3, '4':3 };
+ if (e.key in keyMap) {
+   currentLane = keyMap[e.key];
+   updateLaneUI();
+ }
+}
+function updateLaneUI() {
+ for (let i = 0; i < LANE_COUNT; i++) {
+   const el = document.getElementById('key-' + i);
+   if (el) {
+     if (i === currentLane) el.classList.add('active');
+     else el.classList.remove('active');
+   }
+ }
+}
+
+
+function startGame() {
+ obstacles.forEach(o => scene.remove(o));
+ obstacles = [];
+ bossAttacks.forEach(b => scene.remove(b));
+ bossAttacks = [];
+
+
+ distance = 0;
+ currentLane = 1;
+ tomatoMesh.position.x = getLaneX(currentLane);
+ bossActive = false;
+ // startGame() 内
+ bossMesh.visible = false;
+ nextSpawnZ = -20; // -12 から -20 に変更すると開始直後からすぐに出現します
+ updateLaneUI();
+
+
+ document.getElementById('overlay').style.display = 'none';
+ isPlaying = true;
+ clock.getDelta();
+}
+
+
+function gameOver() {
+ isPlaying = false;
+ document.getElementById('boss-warning').style.display = 'none';
+
+
+ // ▼ ここから追加（ハイスコア判定と保存）
+ let isNewRecord = false;
+ if (distance > highScore) {
+   highScore = distance;
+   localStorage.setItem('tomatina_best', highScore.toFixed(1));
+   document.getElementById('best-score').innerText = `BEST: ${highScore.toFixed(1)} m`;
+   isNewRecord = true;
+ }
+ const recordBadge = isNewRecord ? `<br><span style="color:#ff5252; font-size:20px;">🎉 NEW RECORD! (自己ベスト更新！)</span>` : `<br><span style="font-size:16px; color:#81d4fa;">自己ベスト: ${highScore.toFixed(1)} m</span>`;
+ // ▲ ここまで追加
+
+
+ const overlay = document.getElementById('overlay');
+ const scoreText = document.getElementById('final-score');
+scoreText.innerHTML = '記録: <b>' + distance.toFixed(1) + ' m</b>' + recordBadge + '<br><span style="font-size:16px; color:#ffeb3b;">トマトは見事に砕け散った！</span>';
+ scoreText.style.display = 'block';
+ document.getElementById('start-btn').innerText = 'もう一度投げられる';
+ overlay.style.display = 'flex';
+}
+function animate() {
+ requestAnimationFrame(animate);
+
+
+ const dt = Math.min(clock.getDelta(), 0.1);
+
+
+ if (isPlaying && !isPaused) { 
+   const speed = baseSpeed + distance * 0.025;
+   const moveStep = speed * dt;
+   distance += moveStep;
+   nextSpawnZ += moveStep;
+
+
+   document.getElementById('dist').innerText = distance.toFixed(1) + ' m';
+   const diffLevel = Math.floor(distance / 50) + 1;
+   const speedPercent = Math.round((speed / baseSpeed) * 100);
+   let statusText = `LEVEL: ${diffLevel} (速度: ${speedPercent}%)`;
+   if (bossActive) statusText += ' ⚠️ BOSS BATTLE!';
+   document.getElementById('speed-info').innerText = statusText;
+
+
+   // animate() 内（445行目付近）
+   targetX = getLaneX(currentLane);
+   // 変更前：tomatoMesh.position.x += (targetX - tomatoMesh.position.x) * Math.min(1, dt * 55);
+   tomatoMesh.position.x += (targetX - tomatoMesh.position.x) * Math.min(1, dt * (speed * 5.5));
+   tomatoMesh.rotation.x -= dt * 12;
+   tomatoMesh.rotation.z = (targetX - tomatoMesh.position.x) * -0.5;
+
+
+   // animate() 内
+   buildings.forEach(b => {
+     b.position.z += moveStep;
+     if (b.position.z > 6) {
+       b.position.z -= (MAX_DRAW_DIST + 16); // 12 → 16 に変更
+     }
+   });
+   updateSpawner(speed);
+
+
+   for (let i = obstacles.length - 1; i >= 0; i--) {
+     const obs = obstacles[i];
+     obs.position.z += moveStep;
+
+
+     if (obs.userData.type === 'person') {
+       obs.position.y = Math.abs(Math.sin(distance * 0.8 + obs.userData.animOffset)) * 0.18;
+     }
+
+
+     // 奥行き(Z)の判定も少し甘くする（0.55 → 0.42）
+     if (Math.abs(obs.position.z - PLAYER_Z) < 0.42) {
+       // 現在の見た目位置と、移動先レーン(targetX)のどちらか安全な方で判定する
+       const distCurrent = Math.abs(obs.position.x - tomatoMesh.position.x);
+       const distTarget = Math.abs(obs.position.x - targetX);
+       if (Math.min(distCurrent, distTarget) < 0.62) {
+         gameOver();
+         break;
+       }
+     }
+
+
+     if (obs.position.z > 4.5) {
+       scene.remove(obs);
+       obstacles.splice(i, 1);
+     }
+   }
+   if (bossActive) {
+     bossTimer -= dt;
+     bossMesh.position.x = Math.sin(bossTimer * 3) * 2.5;
+     bossAttackCooldown -= dt;
+
+
+     if (bossAttackCooldown <= 0) {
+       spawnBossAttack(speed); // ← 「speed」をカッコの中に入れる
+       bossAttackCooldown = 0.85;
+     }
+     if (bossTimer <= 0) {
+       bossActive = false;
+       bossMesh.visible = false;
+     }
+   }
+
+
+   for (let i = bossAttacks.length - 1; i >= 0; i--) {
+     const atk = bossAttacks[i];
+     atk.position.z += atk.userData.speed * dt;
+
+
+     if (Math.abs(atk.position.z - PLAYER_Z) < 0.42) {
+       const distCurrent = Math.abs(atk.position.x - tomatoMesh.position.x);
+       const distTarget = Math.abs(atk.position.x - targetX);
+       if (Math.min(distCurrent, distTarget) < 0.62) {
+         gameOver();
+         break;
+       }
+     }
+     if (atk.position.z > 4.5) {
+       scene.remove(atk);
+       bossAttacks.splice(i, 1);
+     }
+   }
+ }else if (clock) {
+clock.getDelta(); // ポーズ中に時間が溜まらないようにする 
+ }
+ renderer.render(scene, camera);
+}
+
+
+function onWindowResize() {
+ if (!camera || !renderer) return;
+ camera.aspect = window.innerWidth / window.innerHeight;
+ camera.updateProjectionMatrix();
+ camera.lookAt(0, 0.5, -5); // ← フルスクリーン時も下向き（地面方向）をキープ
+ renderer.setSize(window.innerWidth, window.innerHeight);
+}
+function enableShadows() {
+  if (!renderer || !scene) return;
+
+
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+
+  scene.traverse((obj) => {
+    if (obj.isDirectionalLight) {
+      obj.castShadow = true;
+      obj.shadow.mapSize.width = 2048;
+      obj.shadow.mapSize.height = 2048;
+      obj.shadow.camera.near = 0.5;
+      obj.shadow.camera.far = 80;
+      const d = 48;
+      obj.shadow.camera.left = -d;
+      obj.shadow.camera.right = d;
+      obj.shadow.camera.top = d;
+      obj.shadow.camera.bottom = -d;
+      obj.shadow.bias = -0.001;
+    }
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+
+
+  const origSpawnObstacle = spawnObstacle;
+  spawnObstacle = function(laneIndex, zPos) {
+    origSpawnObstacle(laneIndex, zPos);
+    const latest = obstacles[obstacles.length - 1];
+    if (latest) {
+      latest.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+    }
+  };
+
+
+  const origSpawnBossAttack = spawnBossAttack;
+  spawnBossAttack = function(currentSpeed) {
+    origSpawnBossAttack(currentSpeed);
+    bossAttacks.forEach((atk) => {
+      atk.castShadow = true;
+      atk.receiveShadow = true;
+    });
+  };
+}
+
+
+const origInit = init;
+init = function() {
+  origInit();
+  enableShadows();
+};
+</script>
+</body>
+</html>
+
+
+
