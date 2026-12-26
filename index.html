@@ -704,7 +704,7 @@ function animate() {
    buildings.forEach(b => {
      b.position.z += moveStep;
      if (b.position.z > 6) {
-       b.position.z -= (MAX_DRAW_DIST + 16); // 12 → 16 に変更
+       b.position.z -= (MAX_DRAW_DIST + 10); // 12 → 16 に変更
      }
    });
    updateSpawner(speed);
