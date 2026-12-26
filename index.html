@@ -11,6 +11,8 @@
  }
 
 
+
+
  #lanes-guide {
    position: absolute; bottom: 15px; width: 100%; display: flex; justify-content: center; gap: 16px;
    /* pointer-events: none; ← この行を削除（下のガイドボタンも直接タップできるようにする） */
@@ -21,6 +23,8 @@
  }
  .lane-key {
  */
+
+
 
 
  /* 28〜36行目付近の #lanes-guide と .lane-key を以下のように書き換える */
@@ -42,6 +46,12 @@
    pointer-events: none; z-index: 18;
  }
  @keyframes blink { from { opacity: 1; transform: scale(1); } to { opacity: 0.4; transform: scale(1.05); } }
+
+
+
+
+
+
 
 
 
@@ -70,6 +80,8 @@
  #ui { color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); pointer-events: none; }
 
 
+
+
  .modal-overlay {
    position: absolute; inset: 0; background: rgba(0,0,0,0.75); color: white;
    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20;
@@ -82,6 +94,10 @@
  button.action-btn:hover { background: #ff5252; }
  button.secondary-btn { background: #455a64; }
  button.secondary-btn:hover { background: #607d8b; }
+
+
+
+
 
 
 
@@ -101,6 +117,8 @@
 <body>
 
 
+
+
 <div id="top-bar">
  <button id="menu-btn" title="メニューを開く (Esc)">≡ MENU</button>
  <div id="ui">
@@ -111,7 +129,15 @@
 </div>
 
 
+
+
 <div id="boss-warning">【WARNING】GIANT MATADOR BOSS!</div>
+
+
+
+
+
+
 
 
 
@@ -128,6 +154,8 @@
  <h1 style="font-size: 48px; margin-bottom: 5px; color: #ff5252;">🍅 LA TOMATINA 🍅</h1>
 
 
+
+
  <p id="final-score" style="font-size: 24px; display: none;"></p>
  <button id="start-btn" class="action-btn">投げられる (START)</button>
  <div class="controls-hint">
@@ -136,6 +164,8 @@
    <b>[Esc] キー / 左上MENU</b>：一時停止メニュー
  </div>
 </div>
+
+
 
 
 <!-- ▼ ここから追加（一時停止メニュー） -->
@@ -151,6 +181,12 @@
 
 
 
+
+
+
+
+
+
 <script>
 const MAX_DRAW_DIST = 45; // 20 → 45 に変更
 const LANE_COUNT = 4; // 10 → 4 に変更
@@ -159,16 +195,25 @@ const STREET_WIDTH = LANE_COUNT * LANE_WIDTH;
 const PLAYER_Z = 0;
 
 
+
+
 let scene, camera, renderer;
 let tomatoMesh, bossMesh;
 let obstacles = [];
 let bossAttacks = [];
 let buildings = [];
+let tomatoFragments = new Array(); // 砕け散ったトマトの破片を入れる配列
+
+
 
 
 let isPlaying = false;
 let distance = 0;
 let highScore = parseFloat(localStorage.getItem('tomatina_best')) || 0; // ← 追加
+
+
+
+
 
 
 
@@ -180,9 +225,13 @@ let baseSpeed = 9.0; // 8.0 → 9.0 に変更
 let clock = null;
 
 
+
+
 let bossActive = false;
 let bossTimer = 0;
 let bossAttackCooldown = 0;
+
+
 
 
 function getLaneX(index) {
@@ -195,6 +244,8 @@ function init() {
  scene.fog = new THREE.Fog(0x87CEEB, 22, MAX_DRAW_DIST);
 
 
+
+
  // ▼ この3行を追加（現在消えてしまっているため）
  camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, MAX_DRAW_DIST + 5);
  camera.position.set(0, 4.2, 4.5);
@@ -202,9 +253,13 @@ function init() {
  // ▲ ここまで追加
 
 
+
+
  renderer = new THREE.WebGLRenderer({ antialias: true });
  renderer.setSize(window.innerWidth, window.innerHeight);
  document.body.appendChild(renderer.domElement);
+
+
 
 
  const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
@@ -214,26 +269,36 @@ function init() {
  scene.add(dirLight);
 
 
+
+
  createStreet();
  createTomatoPlayer();
  createBoss();
  initBuildings();
 
 
+
+
  window.addEventListener('resize', onWindowResize);
  window.addEventListener('keydown', onKeyDown);
  window.addEventListener('resize', onWindowResize);
  window.addEventListener('keydown', onKeyDown);
+
+
 
 
  // ▼ ここから追加（画面タップ・スワイプ操作）
  let touchStartX = null;
 
 
+
+
  window.addEventListener('touchstart', (e) => {
    if (!isPlaying || isPaused) return;
    // ボタン（MENUやガイドボタン）を押したときは重複反応させない
    if (e.target.tagName === 'BUTTON' || e.target.classList.contains('lane-key')) return;
+
+
 
 
    touchStartX = e.touches[0].clientX;
@@ -245,6 +310,8 @@ function init() {
    }
    updateLaneUI();
  }, { passive: true });
+
+
 
 
  // 画面下の「D / F / J / K」枠を直接タップしたときの移動
@@ -263,6 +330,8 @@ function init() {
  document.getElementById('best-score').innerText = `BEST: ${highScore.toFixed(1)} m`;
 
 
+
+
  // ▲ ここまで追加
  document.getElementById('start-btn').addEventListener('click', startGame);
  // イベント登録部分にポーズ用の3つを追加
@@ -277,9 +346,15 @@ function init() {
 
 
 
+
+
+
+
  updateLaneUI();
  animate();
 }
+
+
 
 
 function createStreet() {
@@ -289,6 +364,8 @@ function createStreet() {
  ground.rotation.x = -Math.PI / 2;
  ground.position.z = -MAX_DRAW_DIST / 2 + 2;
  scene.add(ground);
+
+
 
 
  const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 });
@@ -302,8 +379,12 @@ function createStreet() {
 }
 
 
+
+
 function createTomatoPlayer() {
  tomatoMesh = new THREE.Group();
+
+
 
 
  const bodyGeo = new THREE.SphereGeometry(0.32, 24, 24);
@@ -311,6 +392,8 @@ function createTomatoPlayer() {
  const bodyMat = new THREE.MeshPhongMaterial({ color: 0xe52521, shininess: 80 });
  const body = new THREE.Mesh(bodyGeo, bodyMat);
  tomatoMesh.add(body);
+
+
 
 
  const calyxMat = new THREE.MeshLambertMaterial({ color: 0x2e7d32 });
@@ -325,15 +408,21 @@ function createTomatoPlayer() {
  }
 
 
+
+
  const stemGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.1, 6);
  const stem = new THREE.Mesh(stemGeo, calyxMat);
  stem.position.y = 0.33;
  tomatoMesh.add(stem);
 
 
+
+
  tomatoMesh.position.set(getLaneX(currentLane), 1.1, PLAYER_Z);
  scene.add(tomatoMesh);
 }
+
+
 
 
 function createBuildingMesh(isLeft) {
@@ -344,6 +433,8 @@ function createBuildingMesh(isLeft) {
  const color = wallColors[Math.floor(Math.random() * wallColors.length)];
 
 
+
+
  const wallGeo = new THREE.PlaneGeometry(depth, height);
  const wallMat = new THREE.MeshLambertMaterial({ color: color, side: THREE.FrontSide });
  const wall = new THREE.Mesh(wallGeo, wallMat);
@@ -352,8 +443,12 @@ function createBuildingMesh(isLeft) {
  group.add(wall);
 
 
+
+
  const winMat = new THREE.MeshLambertMaterial({ color: 0x3e2723 });
  const railMat = new THREE.MeshLambertMaterial({ color: 0x212121 });
+
+
 
 
  for (let floor = 1; floor <= 2; floor++) {
@@ -365,10 +460,14 @@ function createBuildingMesh(isLeft) {
    group.add(win);
 
 
+
+
    const balcGeo = new THREE.BoxGeometry(0.6, 0.15, 1.6);
    const balc = new THREE.Mesh(balcGeo, new THREE.MeshLambertMaterial({ color: 0xd7ccc8 }));
    balc.position.set(isLeft ? 0.3 : -0.3, y - 0.9, 0);
    group.add(balc);
+
+
 
 
    const railGeo = new THREE.BoxGeometry(0.05, 0.7, 1.6);
@@ -378,8 +477,12 @@ function createBuildingMesh(isLeft) {
  }
 
 
+
+
  return group;
 }
+
+
 
 
 function initBuildings() {
@@ -390,6 +493,8 @@ function initBuildings() {
    buildings.push(leftB);
 
 
+
+
    const rightB = createBuildingMesh(false);
    rightB.position.set(STREET_WIDTH / 2 + 0.2, 0, z);
    scene.add(rightB);
@@ -398,99 +503,420 @@ function initBuildings() {
 }
 
 
+// ▼ ここから spawnObstacle の直前に追加（リアルな服と顔のテクスチャ生成）
+function createShirtTexture(baseColorHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+
+  // ベース生地
+  ctx.fillStyle = baseColorHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+
+  // 布の織り目と自然なシワの陰影
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
+  for (let y = 0; y < 256; y += 4) {
+    ctx.fillRect(0, y, 256, 1);
+  }
+  for (let i = 0; i < 8; i++) {
+    const grad = ctx.createLinearGradient(0, i * 32, 256, i * 32 + 20);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.5, 'rgba(0,0,0,0.08)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, i * 32, 256, 20);
+  }
+
+
+  // トマト果汁の飛び散り（スプラッター）をランダム描画
+  const splatCount = 4 + Math.floor(Math.random() * 6);
+  for (let s = 0; s < splatCount; s++) {
+    const sx = Math.random() * 256;
+    const sy = Math.random() * 256;
+    const sr = 10 + Math.random() * 28;
+    ctx.fillStyle = Math.random() > 0.3 ? 'rgba(211, 47, 47, 0.85)' : 'rgba(183, 28, 28, 0.9)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+
+
+    // 周囲の小さな水滴
+    for (let d = 0; d < 6; d++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = sr + Math.random() * 18;
+      ctx.beginPath();
+      ctx.arc(sx + Math.cos(angle) * dist, sy + Math.sin(angle) * dist, 2 + Math.random() * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+
+function createFaceTexture(skinColorHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+
+  ctx.fillStyle = skinColorHex;
+  ctx.fillRect(0, 0, 128, 128);
+
+
+  // 顔の正面側（UVの右側〜中央付近に目・眉・笑った口を描画）
+  ctx.fillStyle = '#212121';
+  // 目
+  ctx.beginPath();
+  ctx.arc(82, 54, 4, 0, Math.PI * 2);
+  ctx.arc(106, 54, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+
+  // 楽しむ笑顔の口
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(94, 72, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.stroke();
+
+
+  // 頬に少しトマトの汚れ
+  ctx.fillStyle = 'rgba(229, 57, 53, 0.55)';
+  ctx.beginPath();
+  ctx.arc(76, 68, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+
+  return new THREE.CanvasTexture(canvas);
+}
+// ▲ ここまで追加
 function spawnObstacle(laneIndex, zPos) {
- const isPerson = Math.random() < 0.82;
+ const isPerson = Math.random() < 0.85;
  const obj = new THREE.Group();
-
-
  if (isPerson) {
-   const skinColors = [0xffdbac, 0xf1c27d, 0xe0ac69, 0xc68642];
-   const skinMat = new THREE.MeshLambertMaterial({ color: skinColors[Math.floor(Math.random() * skinColors.length)] });
-   const shirtMat = new THREE.MeshLambertMaterial({ color: Math.random() > 0.3 ? 0xfafafa : 0xffcdd2 });
-   const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1565c0 });
+   // 1. 肌の色バリエーションを充実（色白〜褐色・ダークトーンまでランダム）
+   const skinHexList = [
+     '#ffe0bd', '#ffcd94', '#ffdbac', '#f1c27d',
+     '#e0ac69', '#c68642', '#a5693d', '#8d5524', '#6b3e26'
+   ];
+   const skinHex = skinHexList[Math.floor(Math.random() * skinHexList.length)];
+   const skinMat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.7 });
 
 
-   const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.8, 8);
-   const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.12, 0.4, 0);
-   const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.12, 0.4, 0);
+   // 2. 髪の色バリエーションを充実（黒・焦げ茶・栗色・金髪・赤毛・アッシュ系）
+   const hairColors = [
+     0x111111, 0x2c1b18, 0x4a2c2a, 0x6f4e37,
+     0x9a7b4f, 0xd4a373, 0xe6be8a, 0x8d2b24, 0x5c5c5c
+   ];
+   const hairMat = new THREE.MeshStandardMaterial({
+     color: hairColors[Math.floor(Math.random() * hairColors.length)],
+     roughness: 0.9
+   });
+
+
+   // トマト祭りらしい白〜淡い色のTシャツ（ランダムなトマト汚れテクスチャ付き）
+   const shirtColors = ['#fafafa', '#f5f5f5', '#fff8e1', '#ffebee', '#e3f2fd'];
+   const shirtTex = createShirtTexture(shirtColors[Math.floor(Math.random() * shirtColors.length)]);
+   const shirtMat = new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.85 });
+
+
+   // パンツの色バリエーション
+   const pantsColors = [0x1565c0, 0x283593, 0x37474f, 0x4e342e, 0x00695c, 0x455a64];
+   const pantsMat = new THREE.MeshStandardMaterial({
+     color: pantsColors[Math.floor(Math.random() * pantsColors.length)],
+     roughness: 0.9
+   });
+   const shoeMat = new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.6 });
+
+
+   // 靴と脚
+   const shoeGeo = new THREE.BoxGeometry(0.14, 0.1, 0.24);
+   const shoeL = new THREE.Mesh(shoeGeo, shoeMat); shoeL.position.set(-0.12, 0.05, 0.04);
+   const shoeR = new THREE.Mesh(shoeGeo, shoeMat); shoeR.position.set(0.12, 0.05, 0.04);
+   obj.add(shoeL, shoeR);
+
+
+   const legGeo = new THREE.CylinderGeometry(0.085, 0.07, 0.75, 12);
+   const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.12, 0.45, 0);
+   const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.12, 0.45, 0);
    obj.add(legL, legR);
 
 
-   const torsoGeo = new THREE.CylinderGeometry(0.2, 0.18, 0.65, 10);
+   // 胴体（Tシャツ）
+   const torsoGeo = new THREE.CylinderGeometry(0.21, 0.18, 0.68, 16);
    const torso = new THREE.Mesh(torsoGeo, shirtMat);
-   torso.position.y = 1.1;
+   torso.position.y = 1.15;
    obj.add(torso);
 
 
-   const stainGeo = new THREE.SphereGeometry(0.12, 8, 8);
-   stainGeo.scale(1, 1, 0.3);
-   const stain = new THREE.Mesh(stainGeo, new THREE.MeshBasicMaterial({ color: 0xd32f2f }));
-   stain.position.set((Math.random() - 0.5) * 0.15, 1.15, 0.18);
-   obj.add(stain);
+   // 首
+   const neckGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10);
+   const neck = new THREE.Mesh(neckGeo, skinMat);
+   neck.position.y = 1.52;
+   obj.add(neck);
 
 
-   const headGeo = new THREE.SphereGeometry(0.16, 12, 12);
-   const head = new THREE.Mesh(headGeo, skinMat);
-   head.position.y = 1.6;
+   // 頭（表情テクスチャ付き）
+   const faceTex = createFaceTexture(skinHex);
+   const headMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.65 });
+   const headGeo = new THREE.SphereGeometry(0.16, 18, 18);
+   const head = new THREE.Mesh(headGeo, headMat);
+   head.rotation.y = -Math.PI / 2;
+   head.position.y = 1.68;
    obj.add(head);
 
 
-   const armGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.55, 8);
+   // 髪の毛
+   const hairGeo = new THREE.SphereGeometry(0.168, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+   const hair = new THREE.Mesh(hairGeo, hairMat);
+   hair.position.set(0, 1.69, -0.02);
+   hair.rotation.x = -0.2;
+   obj.add(hair);
+
+
+   // ▼ 3. 肩関節グループを作って正しい位置から腕を生やす
+   const shoulderJointGeo = new THREE.SphereGeometry(0.065, 10, 10);
+   const armGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.52, 10);
+
+
+   // 左肩・左腕（自然に下ろした状態）
+   const shoulderL = new THREE.Group();
+   shoulderL.position.set(-0.23, 1.43, 0); // 胴体の左上端にピッタリ配置
+   const jointL = new THREE.Mesh(shoulderJointGeo, shirtMat); // Tシャツの袖口っぽく見せる
    const armL = new THREE.Mesh(armGeo, skinMat);
-   armL.position.set(-0.26, 1.25, 0);
-   armL.rotation.z = 0.3;
+   armL.position.set(0, -0.26, 0); // 肩の付け根から真下へ伸ばす
+   shoulderL.add(jointL, armL);
+   shoulderL.rotation.z = -0.15; // 少し外側に開く
+   obj.add(shoulderL);
+
+
+   // 右肩・右腕（トマトを前に構える／振りかぶるポーズ）
+   const shoulderR = new THREE.Group();
+   shoulderR.position.set(0.23, 1.43, 0); // 胴体の右上端にピッタリ配置
+   const jointR = new THREE.Mesh(shoulderJointGeo, shirtMat);
    const armR = new THREE.Mesh(armGeo, skinMat);
-   armR.position.set(0.26, 1.35, 0.1);
-   armR.rotation.x = -0.8;
-   obj.add(armL, armR);
+   armR.position.set(0, -0.26, 0);
+   shoulderR.add(jointR, armR);
+   shoulderR.rotation.x = -1.2; // 肩を軸に前方へ腕を上げる
+   shoulderR.rotation.z = 0.1;
+   obj.add(shoulderR);
+
+
+   // 右手の先に握ったトマト（右肩グループの子要素にすると手先にピッタリくっつく）
+   const miniTomato = new THREE.Mesh(
+     new THREE.SphereGeometry(0.08, 10, 10),
+     new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.3 })
+   );
+   miniTomato.position.set(0, -0.52, 0); // 右腕の先端（手の位置）
+   shoulderR.add(miniTomato);
+   // ▲ ここまで肩・腕の修正
 
 
    obj.userData = { type: 'person', animOffset: Math.random() * 10, lane: laneIndex };
+
+
+   // 一人ひとり身長・体格を微妙に変える（幅1.5〜1.8倍、高さ1.35〜1.65倍）
+   const widthScale = 1.5 + Math.random() * 0.3;
+   const heightScale = 1.35 + Math.random() * 0.3;
+   obj.scale.set(widthScale, heightScale, widthScale);
  } else {
-   const barrelGeo = new THREE.CylinderGeometry(0.32, 0.32, 1.1, 12);
-   const barrelMat = new THREE.MeshLambertMaterial({ color: 0x6d4c41 });
+   // 木樽も木目調の質感に変更
+   const barrelGeo = new THREE.CylinderGeometry(0.35, 0.35, 1.15, 16);
+   const barrelMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.85 });
    const barrel = new THREE.Mesh(barrelGeo, barrelMat);
-   barrel.position.y = 0.55;
+   barrel.position.y = 0.575;
    obj.add(barrel);
+
+
+   // 樽の金属タガ（黒い帯）
+   const hoopMat = new THREE.MeshStandardMaterial({ color: 0x263238, metalness: 0.6, roughness: 0.4 });
+   [0.25, 0.9].forEach(hy => {
+     const hoop = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 16), hoopMat);
+     hoop.position.y = hy;
+     obj.add(hoop);
+   });
+
+
    obj.userData = { type: 'barrel', lane: laneIndex };
+   obj.scale.set(1.65, 1.45, 1.65);
  }
- // spawnObstacle() の最後付近
- obj.scale.set(1.6, 1.4, 1.6); // ← この1行を追加（横幅・奥行きを1.6倍、高さを1.4倍に）
+
+
  obj.position.set(getLaneX(laneIndex), 0, zPos);
  scene.add(obj);
  obstacles.push(obj);
 }
+// ボスの衣装用テクスチャ（金色の刺繍模様）を生成
+function createMatadorJacketTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+
+  // 深紅のベルベット生地
+  ctx.fillStyle = '#9a0007';
+  ctx.fillRect(0, 0, 256, 256);
+
+
+  // 金色の豪華な刺繍ラインと装飾（トラヘ・デ・ルーセス風）
+  ctx.strokeStyle = '#ffd54f';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(12, 12, 232, 232);
+
+
+  // 胸元の縦ラインとボタン装飾
+  ctx.fillStyle = '#ffca28';
+  for (let y = 30; y < 220; y += 28) {
+    ctx.beginPath();
+    ctx.arc(115, y, 5, 0, Math.PI * 2);
+    ctx.arc(141, y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    // 刺繍の横飾り
+    ctx.fillRect(85, y - 2, 22, 4);
+    ctx.fillRect(149, y - 2, 22, 4);
+  }
+
+
+  return new THREE.CanvasTexture(canvas);
+}
 
 
 function createBoss() {
- bossMesh = new THREE.Group();
+  bossMesh = new THREE.Group();
 
 
- const body = new THREE.Mesh(
-   new THREE.BoxGeometry(2.2, 2.5, 1.2),
-   new THREE.MeshLambertMaterial({ color: 0xb71c1c })
- );
- body.position.y = 1.5;
- bossMesh.add(body);
+  const skinHex = '#e0ac69';
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.65 });
+  const jacketTex = createMatadorJacketTexture();
+  const jacketMat = new THREE.MeshStandardMaterial({ map: jacketTex, roughness: 0.5, metalness: 0.2 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffca28, metalness: 0.7, roughness: 0.3 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x7f0000, roughness: 0.7 });
+  const blackMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
 
 
- const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshLambertMaterial({ color: 0xffcc80 }));
- head.position.y = 3.1;
- bossMesh.add(head);
+  // 1. 脚とブーツ
+  const bootGeo = new THREE.BoxGeometry(0.32, 0.25, 0.55);
+  const bootL = new THREE.Mesh(bootGeo, blackMat); bootL.position.set(-0.35, 0.125, 0.1);
+  const bootR = new THREE.Mesh(bootGeo, blackMat); bootR.position.set(0.35, 0.125, 0.1);
+  bossMesh.add(bootL, bootR);
 
 
- const hat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 0.7), new THREE.MeshLambertMaterial({ color: 0x111111 }));
- hat.position.y = 3.55;
- bossMesh.add(hat);
+  const legGeo = new THREE.CylinderGeometry(0.22, 0.18, 1.3, 14);
+  const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.35, 0.85, 0);
+  const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.35, 0.85, 0);
+  bossMesh.add(legL, legR);
 
 
- // createBoss() の最後付近
- bossMesh.position.set(0, 0, -MAX_DRAW_DIST + 7); // -17 から変更
- bossMesh.visible = false;
- scene.add(bossMesh);
+  // 2. 胴体（闘牛士のショートジャケット＋白いシャツと赤いネクタイ）
+  const torsoGeo = new THREE.CylinderGeometry(0.58, 0.46, 1.35, 18);
+  const torso = new THREE.Mesh(torsoGeo, jacketMat);
+  torso.position.y = 2.15;
+  bossMesh.add(torso);
+
+
+  // 胸元の白いインナーと赤いネクタイ
+  const shirtFront = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.85, 0.15),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
+  );
+  shirtFront.position.set(0, 2.3, 0.45);
+  const tie = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.65, 0.18),
+    new THREE.MeshStandardMaterial({ color: 0xd50000 })
+  );
+  tie.position.set(0, 2.32, 0.46);
+  bossMesh.add(shirtFront, tie);
+
+
+  // 腰の赤いサッシュベルト
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.22, 18), tie.material);
+  belt.position.y = 1.52;
+  bossMesh.add(belt);
+
+
+  // 3. 首・顔・闘牛士の帽子（モンテラ）
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.25, 12), skinMat);
+  neck.position.y = 2.9;
+  bossMesh.add(neck);
+
+
+  const faceTex = createFaceTexture(skinHex);
+  const headMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 20), headMat);
+  head.rotation.y = -Math.PI / 2;
+  head.position.y = 3.35;
+  bossMesh.add(head);
+
+
+  // 立派な口ヒゲ
+  const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.12), blackMat);
+  mustache.position.set(0, 3.22, 0.4);
+  bossMesh.add(mustache);
+
+
+  // 闘牛士の伝統帽子（モンテラ：中央のドーム＋左右の耳当て）
+  const hatBase = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 18, 0, Math.PI * 2, 0, Math.PI * 0.55), blackMat);
+  hatBase.position.y = 3.45;
+  const hatEarL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), blackMat);
+  hatEarL.scale.set(0.6, 1.1, 1.3);
+  hatEarL.position.set(-0.46, 3.55, 0);
+  const hatEarR = hatEarL.clone();
+  hatEarR.position.set(0.46, 3.55, 0);
+  bossMesh.add(hatBase, hatEarL, hatEarR);
+
+
+  // 4. 肩パッド（金色のエポーレット）と両腕
+  const shoulderJointGeo = new THREE.SphereGeometry(0.22, 12, 12);
+  const armGeo = new THREE.CylinderGeometry(0.16, 0.13, 1.1, 12);
+
+
+  // 左腕（赤いケープ＝ムレータを構える）
+  const shoulderL = new THREE.Group();
+  shoulderL.position.set(-0.68, 2.7, 0);
+  const padL = new THREE.Mesh(shoulderJointGeo, goldMat);
+  const armL = new THREE.Mesh(armGeo, jacketMat);
+  armL.position.set(0, -0.55, 0);
+  shoulderL.add(padL, armL);
+  shoulderL.rotation.x = -0.8;
+  shoulderL.rotation.z = -0.3;
+
+
+  // 赤いケープ（ムレータ）を左手に持たせる
+  const capeGeo = new THREE.PlaneGeometry(1.6, 1.2);
+  const capeMat = new THREE.MeshStandardMaterial({ color: 0xd50000, side: THREE.DoubleSide, roughness: 0.8 });
+  const cape = new THREE.Mesh(capeGeo, capeMat);
+  cape.position.set(-0.2, -1.1, 0.3);
+  cape.rotation.y = 0.3;
+  shoulderL.add(cape);
+  bossMesh.add(shoulderL);
+
+
+  // 右腕（攻撃を放つ腕）
+  const shoulderR = new THREE.Group();
+  shoulderR.position.set(0.68, 2.7, 0);
+  const padR = new THREE.Mesh(shoulderJointGeo, goldMat);
+  const armR = new THREE.Mesh(armGeo, jacketMat);
+  armR.position.set(0, -0.55, 0);
+  shoulderR.add(padR, armR);
+  shoulderR.rotation.x = -1.3;
+  bossMesh.add(shoulderR);
+
+
+  // 全体を少しスケールアップして巨大ボス感を強調
+  bossMesh.scale.set(1.25, 1.25, 1.25);
+  bossMesh.position.set(0, 0, -MAX_DRAW_DIST + 7);
+  bossMesh.visible = false;
+  scene.add(bossMesh);
 }
-// startGame() 内に追加：タイマーとクールダウンの確実なリセット
-let warningTimeoutId = null;
+let warningTimeoutId = null; // ← この1行を triggerBoss の直前に追加！
 
 
 function triggerBoss() {
@@ -508,8 +934,12 @@ function triggerBoss() {
 let lastBossSafeLane = 1; // ← この1行を関数の上に追加
 
 
+
+
 function spawnBossAttack(currentSpeed = baseSpeed) {
  let safeLanes = new Set();
+
+
 
 
  // 1. 前回の安全レーンから「-1, 0, +1」の範囲に必ず1つ目の安全地帯を作る（＝矢印1回で絶対届く）
@@ -519,10 +949,14 @@ function spawnBossAttack(currentSpeed = baseSpeed) {
  lastBossSafeLane = guaranteedSafe; // 今回の安全レーンを記憶しておく
 
 
+
+
  // 2. もう1つの安全地帯をランダムで追加する（合計2レーン安全）
  while (safeLanes.size < 2) {
    safeLanes.add(Math.floor(Math.random() * LANE_COUNT));
  }
+
+
 
 
  for (let i = 0; i < LANE_COUNT; i++) {
@@ -544,9 +978,13 @@ function updateSpawner(currentSpeed) {
    const spacing = 7.5 * Math.pow(speedRatio, 0.65);
 
 
+
+
    if (!bossActive) {
      const safeCount = (distance > 400 && Math.random() < 0.3) ? 1 : (distance > 150 ? 2 : 3);
      let safeLanes = new Set();
+
+
 
 
      // 矢印キーでも間に合うよう、現在レーンか隣（±1）を安全にする
@@ -555,14 +993,20 @@ function updateSpawner(currentSpeed) {
      safeLanes.add(guaranteedSafe);
 
 
+
+
      while (safeLanes.size < safeCount) {
        safeLanes.add(Math.floor(Math.random() * LANE_COUNT));
      }
 
 
+
+
      for (let i = 0; i < LANE_COUNT; i++) {
        if (!safeLanes.has(i)) spawnObstacle(i, -MAX_DRAW_DIST + 0.5);
      }
+
+
 
 
      if (distance > 120 && Math.random() < 0.04) triggerBoss();
@@ -576,6 +1020,8 @@ function togglePause() {
  const pauseOverlay = document.getElementById('pause-overlay');
 
 
+
+
  if (isPaused) {
    document.getElementById('pause-dist').innerText = `現在の記録: ${distance.toFixed(1)} m`;
    pauseOverlay.style.display = 'flex';
@@ -586,12 +1032,16 @@ function togglePause() {
 }
 
 
+
+
 function onKeyDown(e) {
  if (e.key === 'Escape') {
    togglePause();
    return;
  }
  if (!isPlaying || isPaused) return;
+
+
 
 
  if (e.key === 'ArrowLeft') {
@@ -604,6 +1054,8 @@ function onKeyDown(e) {
    updateLaneUI();
    return;
  }
+
+
 
 
  const keyMap = { 'd':0, 'D':0, '1':0, 'f':1, 'F':1, '2':1, 'j':2, 'J':2, '3':2, 'k':3, 'K':3, '4':3 };
@@ -623,11 +1075,21 @@ function updateLaneUI() {
 }
 
 
+
+
 function startGame() {
  obstacles.forEach(o => scene.remove(o));
  obstacles = [];
  bossAttacks.forEach(b => scene.remove(b));
  bossAttacks = [];
+ // startGame() 内（bossAttacks = new Array(); などのすぐ下）
+ tomatoFragments.forEach(f => scene.remove(f));
+ tomatoFragments = new Array();
+ tomatoMesh.visible = true; // 砕けて消えていたトマトを復活させる
+
+
+
+
 
 
  distance = 0;
@@ -640,41 +1102,91 @@ function startGame() {
  updateLaneUI();
 
 
+
+
  document.getElementById('overlay').style.display = 'none';
  isPlaying = true;
  clock.getDelta();
 }
 
 
+
+
+function shatterTomato(pos) {
+  // プレイヤーのトマト本体を隠す
+  tomatoMesh.visible = false;
+
+
+  const colors = new Array(0xe52521, 0xff1744, 0xb71c1c, 0xff5252);
+  for (let i = 0; i < 45; i++) {
+    const isSeedOrJuice = Math.random() > 0.35;
+    const geo = isSeedOrJuice
+      ? new THREE.SphereGeometry(0.06 + Math.random() * 0.09, 6, 6)
+      : new THREE.BoxGeometry(0.12, 0.08, 0.12);
+    const mat = new THREE.MeshBasicMaterial({
+      color: i < 4 ? 0x2e7d32 : colors[Math.floor(Math.random() * 4)]
+    });
+    const frag = new THREE.Mesh(geo, mat);
+    frag.position.copy(pos);
+
+
+    // 四方八方に飛び散る初速度を設定
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2.0 + Math.random() * 7.5;
+    frag.userData = {
+      vx: Math.cos(angle) * speed,
+      vy: 3.5 + Math.random() * 6.5,
+      vz: Math.sin(angle) * speed + (Math.random() - 0.5) * 4,
+      rotSpeed: (Math.random() - 0.5) * 15
+    };
+    scene.add(frag);
+    tomatoFragments.push(frag);
+  }
+}
+
+
 function gameOver() {
- isPlaying = false;
- document.getElementById('boss-warning').style.display = 'none';
+  if (!isPlaying) return; // 二重発火防止
+  isPlaying = false;
+  document.getElementById('boss-warning').style.display = 'none';
 
 
- // ▼ ここから追加（ハイスコア判定と保存）
- let isNewRecord = false;
- if (distance > highScore) {
-   highScore = distance;
-   localStorage.setItem('tomatina_best', highScore.toFixed(1));
-   document.getElementById('best-score').innerText = `BEST: ${highScore.toFixed(1)} m`;
-   isNewRecord = true;
- }
- const recordBadge = isNewRecord ? `<br><span style="color:#ff5252; font-size:20px;">🎉 NEW RECORD! (自己ベスト更新！)</span>` : `<br><span style="font-size:16px; color:#81d4fa;">自己ベスト: ${highScore.toFixed(1)} m</span>`;
- // ▲ ここまで追加
+  // トマトを砕け散らせる
+  shatterTomato(tomatoMesh.position);
 
 
- const overlay = document.getElementById('overlay');
- const scoreText = document.getElementById('final-score');
-scoreText.innerHTML = '記録: <b>' + distance.toFixed(1) + ' m</b>' + recordBadge + '<br><span style="font-size:16px; color:#ffeb3b;">トマトは見事に砕け散った！</span>';
- scoreText.style.display = 'block';
- document.getElementById('start-btn').innerText = 'もう一度投げられる';
- overlay.style.display = 'flex';
+  // ハイスコア判定と保存
+  let isNewRecord = false;
+  if (distance > highScore) {
+    highScore = distance;
+    localStorage.setItem('tomatina_best', highScore.toFixed(1));
+    document.getElementById('best-score').innerText = 'BEST: ' + highScore.toFixed(1) + ' m';
+    isNewRecord = true;
+  }
+  const recordBadge = isNewRecord
+    ? '<br><span style="color:#ff5252; font-size:20px;">🎉 NEW RECORD! (自己ベスト更新！)</span>'
+    : '<br><span style="font-size:16px; color:#81d4fa;">自己ベスト: ' + highScore.toFixed(1) + ' m</span>';
+
+
+  // 砕け散る様子が見えてから0.9秒後にリザルト画面を表示
+  setTimeout(() => {
+    const overlay = document.getElementById('overlay');
+    const scoreText = document.getElementById('final-score');
+    scoreText.innerHTML = '記録: <b>' + distance.toFixed(1) + ' m</b>' + recordBadge + '<br><span style="font-size:16px; color:#ffeb3b;">トマトは見事に砕け散った！</span>';
+    scoreText.style.display = 'block';
+    document.getElementById('start-btn').innerText = 'もう一度投げられる';
+    overlay.style.display = 'flex';
+  }, 900);
 }
 function animate() {
  requestAnimationFrame(animate);
 
 
+
+
  const dt = Math.min(clock.getDelta(), 0.1);
+
+
 
 
  if (isPlaying && !isPaused) { 
@@ -682,6 +1194,8 @@ function animate() {
    const moveStep = speed * dt;
    distance += moveStep;
    nextSpawnZ += moveStep;
+
+
 
 
    document.getElementById('dist').innerText = distance.toFixed(1) + ' m';
@@ -692,12 +1206,16 @@ function animate() {
    document.getElementById('speed-info').innerText = statusText;
 
 
+
+
    // animate() 内（445行目付近）
    targetX = getLaneX(currentLane);
    // 変更前：tomatoMesh.position.x += (targetX - tomatoMesh.position.x) * Math.min(1, dt * 55);
    tomatoMesh.position.x += (targetX - tomatoMesh.position.x) * Math.min(1, dt * (speed * 5.5));
    tomatoMesh.rotation.x -= dt * 12;
    tomatoMesh.rotation.z = (targetX - tomatoMesh.position.x) * -0.5;
+
+
 
 
    // animate() 内
@@ -710,14 +1228,15 @@ function animate() {
    updateSpawner(speed);
 
 
+
+
    for (let i = obstacles.length - 1; i >= 0; i--) {
      const obs = obstacles[i];
      obs.position.z += moveStep;
 
 
-     if (obs.userData.type === 'person') {
-       obs.position.y = Math.abs(Math.sin(distance * 0.8 + obs.userData.animOffset)) * 0.18;
-     }
+
+
 
 
      // 奥行き(Z)の判定も少し甘くする（0.55 → 0.42）
@@ -732,6 +1251,8 @@ function animate() {
      }
 
 
+
+
      if (obs.position.z > 4.5) {
        scene.remove(obs);
        obstacles.splice(i, 1);
@@ -741,6 +1262,8 @@ function animate() {
      bossTimer -= dt;
      bossMesh.position.x = Math.sin(bossTimer * 3) * 2.5;
      bossAttackCooldown -= dt;
+
+
 
 
      if (bossAttackCooldown <= 0) {
@@ -754,9 +1277,13 @@ function animate() {
    }
 
 
+
+
    for (let i = bossAttacks.length - 1; i >= 0; i--) {
      const atk = bossAttacks[i];
      atk.position.z += atk.userData.speed * dt;
+
+
 
 
      if (Math.abs(atk.position.z - PLAYER_Z) < 0.42) {
@@ -775,8 +1302,34 @@ function animate() {
  }else if (clock) {
 clock.getDelta(); // ポーズ中に時間が溜まらないようにする 
  }
+ // ▼ renderer.render(scene, camera); の直前に追加（砕けた破片の落下とバウンド）
+ for (let i = tomatoFragments.length - 1; i >= 0; i--) {
+   const f = tomatoFragments[i];
+   const fdt = 0.016; // ポーズ関係なく一定速度で飛び散らせる
+   f.position.x += f.userData.vx * fdt;
+   f.position.y += f.userData.vy * fdt;
+   f.position.z += f.userData.vz * fdt;
+   f.userData.vy -= 18.0 * fdt; // 重力で落下
+   f.rotation.x += f.userData.rotSpeed * fdt;
+   f.rotation.y += f.userData.rotSpeed * fdt;
+
+
+   // 地面（y = 0.03）に落ちたらぺしゃんこになって止まる
+   if (f.position.y <= 0.03) {
+     f.position.y = 0.03;
+     f.userData.vx *= 0.7;
+     f.userData.vz *= 0.7;
+     f.userData.vy = 0;
+     f.scale.set(1.6, 0.2, 1.6); // 地面で潰れた果汁表現
+   }
+ }
+ // ▲ ここまで追加
+
+
  renderer.render(scene, camera);
 }
+
+
 
 
 function onWindowResize() {
@@ -790,8 +1343,12 @@ function enableShadows() {
   if (!renderer || !scene) return;
 
 
+
+
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+
 
 
   scene.traverse((obj) => {
@@ -815,6 +1372,8 @@ function enableShadows() {
   });
 
 
+
+
   const origSpawnObstacle = spawnObstacle;
   spawnObstacle = function(laneIndex, zPos) {
     origSpawnObstacle(laneIndex, zPos);
@@ -830,6 +1389,8 @@ function enableShadows() {
   };
 
 
+
+
   const origSpawnBossAttack = spawnBossAttack;
   spawnBossAttack = function(currentSpeed) {
     origSpawnBossAttack(currentSpeed);
@@ -841,6 +1402,8 @@ function enableShadows() {
 }
 
 
+
+
 const origInit = init;
 init = function() {
   origInit();
@@ -849,6 +1412,12 @@ init = function() {
 </script>
 </body>
 </html>
+
+
+
+
+
+
 
 
 
